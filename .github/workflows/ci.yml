@@ -1,0 +1,25 @@
+# Entry point: the only workflow triggered by a push.
+# Add tests or a build here later.
+name: CI
+
+# Runs on main, develop and branches with a valid prefix.
+# Other names (hotfix/, chore/, fix-login...) trigger nothing.
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'fix/**'
+      - 'feature/**'
+      - 'refactor/**'
+      - 'doc/**'
+
+# Maximum rights passed to the called workflow.
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  # Calls the reusable workflow that creates the tag and the Release.
+  version-tag:
+    uses: ./.github/workflows/version-tag.yml
