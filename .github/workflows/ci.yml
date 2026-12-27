@@ -36,6 +36,16 @@ jobs:
             exit 1
           fi
 
+      # ShellCheck, jq and Docker are already installed on GitHub runners.
+      - name: Check the scripts
+        run: shellcheck tests/*.sh
+
+      # Starts the real stack: a wrong configuration file stops here, before the tag.
+      - name: Start the stack and test it
+        env:
+          GRAFANA_ADMIN_PASSWORD: only-for-the-ci
+        run: bash tests/stack.test.sh
+
   # bricks.sh inserts the jobs of the bricks above this line. Keep it.
 
   # Creates the version tag (and the Release on main).
