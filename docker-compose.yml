@@ -1,7 +1,9 @@
+# The version of each image is written here, not in .env: a local .env would keep
+# the old versions after a "git pull".
 services:
   # Grafana provides dashboards and a unified interface for metrics and logs.
   grafana:
-    image: grafana/grafana:${GRAFANA_VERSION}
+    image: grafana/grafana:12.2.0
     container_name: observability-grafana
     restart: unless-stopped
 
@@ -22,7 +24,7 @@ services:
       - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
 
   prometheus:
-    image: prom/prometheus:${PROMETHEUS_VERSION}
+    image: prom/prometheus:v3.15.0
     container_name: observability-prometheus
     restart: unless-stopped
 
@@ -39,7 +41,7 @@ services:
       - "--storage.tsdb.retention.time=15d"
 
   cadvisor:
-    image: ghcr.io/google/cadvisor:${CADVISOR_VERSION}
+    image: ghcr.io/google/cadvisor:0.60.6
     container_name: observability-cadvisor
     restart: unless-stopped
 
@@ -57,7 +59,7 @@ services:
       - /dev/kmsg
 
   loki:
-    image: grafana/loki:${LOKI_VERSION}
+    image: grafana/loki:3.7.0
     container_name: observability-loki
     restart: unless-stopped
     command:
