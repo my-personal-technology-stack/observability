@@ -9,7 +9,7 @@ services:
 
     # Expose the web interface on the local machine only.
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
 
     # Configure the initial administrator account.
     environment:
@@ -29,7 +29,7 @@ services:
     restart: unless-stopped
 
     ports:
-      - "127.0.0.1:9090:9090"
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
 
     volumes:
       - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -45,9 +45,8 @@ services:
     container_name: observability-cadvisor
     restart: unless-stopped
 
-    ports:
-      - "127.0.0.1:8080:8080"
-
+    # No published port: only Prometheus needs it, through the Compose network.
+    # Port 8080 stays free for the applications.
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
@@ -65,7 +64,7 @@ services:
     command:
       - "-config.file=/etc/loki/config.yml"
     ports:
-      - "127.0.0.1:3100:3100"
+      - "127.0.0.1:${LOKI_PORT:-3100}:3100"
     volumes:
       - ./config/loki/config.yml:/etc/loki/config.yml:ro
       - loki-data:/loki
@@ -80,7 +79,7 @@ services:
       - --storage.path=/var/lib/alloy/data
       - /etc/alloy/config.alloy
     ports:
-      - "127.0.0.1:12345:12345"
+      - "127.0.0.1:${ALLOY_PORT:-12345}:12345"
     volumes:
       - ./config/alloy/config.alloy:/etc/alloy/config.alloy:ro
       - alloy-data:/var/lib/alloy/data
