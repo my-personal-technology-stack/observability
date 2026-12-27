@@ -5,8 +5,8 @@ name: Version tag
 on:
   workflow_call:
 
-# Token permissions. Must also be set in ci.yml (a called workflow
-# cannot have more rights than its caller).
+# Token permissions. The job that calls this workflow in ci.yml must grant them
+# too: a called workflow cannot have more rights than its caller.
 permissions:
   contents: write        # push tags, create Releases
   pull-requests: read    # read the PR description
@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Full history + all tags, needed to compute the next alpha/beta number.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -31,10 +31,16 @@ jobs:
         run: |
           set -euo pipefail   # stop on any error
 
-          # 1. Read VERSION from .env.version and check the X.Y.Z format.
+          # 1. Read VERSION from .env.example and check the X.Y.Z format.
+          #    .env.example is used because .env is not in the repository.
           #    Quotes and Windows line endings are removed.
-          VERSION=$(grep -E '^VERSION=' .env.version | head -n1 | cut -d= -f2 | tr -d "\r\"'")
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid VERSION: '$VERSION'"; exit 1; }
+          #    `|| true`: without it, a missing file would stop the script
+          #    before the clear error message below.
+          VERSION=$(grep -E '^VERSION=' .env.example | head -n1 | cut -d= -f2 | tr -d "\r\"'" || true)
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::Invalid VERSION in .env.example: '$VERSION' (expected X.Y.Z)"
+            exit 1
+          }
 
           # 2. Pick the tag type from the branch:
           #    main -> X.Y.Z | develop -> X.Y.Z-beta.N | others -> X.Y.Z-alpha.N

@@ -1,9 +1,6 @@
-# Local environment variables and secrets.
+# Real values and secrets: only .env.example is committed.
 .env
-.env.local
-.env.*.local
-
-# Allow the non-secret environment template.
+.env.*
 !.env.example
 
 # Local application data and generated files.
@@ -11,13 +8,14 @@ data/
 logs/
 *.log
 
+# Dependencies and build results. Add the ones of your language.
+node_modules/
+dist/
+__pycache__/
+.venv/
+
 # Editor and operating system files.
-.vscode/
 .idea/
+.vscode/
 .DS_Store
 Thumbs.db
-# Environment variables
-.env
-.env.*
-!.env.example
-!.env.version
