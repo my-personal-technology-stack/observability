@@ -1,5 +1,6 @@
-# Entry point: the only workflow triggered by a push.
-# Add tests or a build here later.
+# Entry point of the CI: the only workflow triggered by a push.
+# Order: check -> jobs of the bricks -> version-tag.
+# If one of them fails, no tag is created and nothing is released.
 name: CI
 
 # Runs on main, develop and branches with a valid prefix.
@@ -14,12 +15,33 @@ on:
       - 'refactor/**'
       - 'doc/**'
 
-# Maximum rights passed to the called workflow.
+# Read-only by default. Each job asks for the extra rights it needs.
 permissions:
-  contents: write
-  pull-requests: read
+  contents: read
 
 jobs:
-  # Calls the reusable workflow that creates the tag and the Release.
+  # Checks of the project. "check" is the status check to require on GitHub.
+  # Add the steps of your project at the end: lint, types, tests, build.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # .env contains the secrets: a committed .env must block everything.
+      - name: Check that no .env file is committed
+        run: |
+          if git ls-files | grep -E '(^|/)\.env$'; then
+            echo "::error::.env is committed. Remove it with: git rm --cached .env"
+            exit 1
+          fi
+
+  # bricks.sh inserts the jobs of the bricks above this line. Keep it.
+
+  # Creates the version tag (and the Release on main).
   version-tag:
+    needs: [check]
+    permissions:
+      contents: write        # push tags, create Releases
+      pull-requests: read    # read the PR description
     uses: ./.github/workflows/version-tag.yml
