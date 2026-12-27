@@ -1,121 +1,105 @@
-# Observability Stack
+# Observability
 
-A Docker-based observability stack for monitoring container metrics and centralizing container logs.
+Shows what the Docker containers of a machine are doing: processor, memory, network and
+logs, in one place. For anyone who runs several projects with Docker on the same computer.
 
-## Architecture
+One copy is enough for the whole machine. Containers are discovered automatically: nothing
+has to be added to the projects.
 
-| Component | Responsibility | Local endpoint |
-|---|---|---|
-| Grafana | Dashboards and data visualization | http://localhost:3000 |
-| Prometheus | Metrics collection and storage | http://localhost:9090 |
-| cAdvisor | Container resource metrics | http://localhost:8080 |
-| Loki | Log aggregation and storage | http://localhost:3100 |
-| Grafana Alloy | Docker log discovery and collection | http://localhost:12345 |
+## Requirements
 
-Prometheus and cAdvisor provide metrics. Alloy collects container logs and forwards them to Loki. Grafana provides a unified interface for querying and visualizing both.
+- Git
+- Docker with Docker Compose 2.20 or later, and Linux containers
 
-## Repository structure
+## Getting started
 
-- `docker-compose.yml`: service definitions, networking, ports and persistent volumes.
-- `.env.example`: template for required environment variables and image versions.
-- `.env`: local environment configuration; never commit secrets.
-- `config/alloy/`: Docker log collection pipeline.
-- `config/grafana/dashboards/`: version-controlled dashboard definitions.
-- `config/grafana/provisioning/`: automatic datasource and dashboard provisioning.
-- `config/loki/`: Loki storage and retention settings.
-- `config/prometheus/`: Prometheus scrape configuration.
-
-## Prerequisites
-
-- Docker Desktop with Linux containers enabled.
-- Docker Compose v2.
-- A local environment file containing the required variables.
-
-## Start the stack
-
-Validate the Compose configuration:
-
-```powershell
-docker compose config --quiet
+```bash
+git clone https://github.com/my-personal-technology-stack/observability.git
+cd observability
+cp .env.example .env
 ```
 
-Start all services:
+Write a password after `GRAFANA_ADMIN_PASSWORD=` in `.env`, then start the stack:
 
-```powershell
+```bash
 docker compose up -d
 ```
 
-Check the service status:
+Open http://localhost:3000 and log in with the user `admin` and this password. The
+dashboard is in **Dashboards > Docker > Docker Overview**.
 
-```powershell
-docker compose ps
-```
+## Services
 
-## Validate the installation
+| Service | Role | Address | Variable |
+|---|---|---|---|
+| Grafana | Dashboards and search in the logs | http://localhost:3000 | `GRAFANA_PORT` |
+| Prometheus | Stores the metrics | http://localhost:9090 | `PROMETHEUS_PORT` |
+| Loki | Stores the logs | http://localhost:3100 | `LOKI_PORT` |
+| Grafana Alloy | Collects the logs | http://localhost:12345 | `ALLOY_PORT` |
+| cAdvisor | Measures the containers | None: used by Prometheus only | |
 
-Check container logs:
+If a port is already used, change its variable in `.env` and run `docker compose up -d`
+again.
 
-```powershell
-docker compose logs --tail 100
-```
+## Using the dashboard
 
-Check Loki readiness:
+- The **Container** list at the top filters the graphs and the logs together.
+- **Recent errors** shows the lines that contain `error`, `fatal`, `panic` or `exception`.
+- To write your own search, open **Explore**, choose **Loki**, and start from
+  `{job="docker"}`.
 
-```powershell
-Invoke-RestMethod http://localhost:3100/ready
-```
+## Data
 
-Open Grafana at http://localhost:3000 and verify that Prometheus and Loki are configured as datasources.
+- Metrics and logs are kept for 15 days.
+- `docker compose down` stops the stack and keeps the data.
+- `docker compose down -v` deletes the data. There is no way back.
 
-In Grafana Explore, use the following LogQL query to inspect Docker logs:
+## Changing the configuration
 
-```logql
-{job="docker"}
-```
+| To change | File |
+|---|---|
+| The dashboard | `config/grafana/dashboards/` |
+| What Prometheus measures, and how often | `config/prometheus/prometheus.yml` |
+| Which logs are collected | `config/alloy/config.alloy` |
+| How long the logs are kept | `config/loki/config.yml` |
+| How long the metrics are kept, the version of an image | `docker-compose.yml` |
 
-## Maintenance
+After a change, run `docker compose up -d --force-recreate`.
 
-Restart the stack:
-
-```powershell
-docker compose restart
-```
-
-Stop the stack without deleting persistent data:
-
-```powershell
-docker compose down
-```
-
-Update services after changing configuration or image versions:
-
-```powershell
-docker compose pull
-docker compose up -d
-```
-
-Review logs when troubleshooting:
-
-```powershell
-docker compose logs -f alloy loki
-```
-
-## Data persistence
-
-Named Docker volumes store application data independently of container lifecycles.
-
-The `docker compose down` command preserves named volumes by default. Do not use `docker compose down -v` unless you intentionally want to delete the persistent data.
+A dashboard edited in Grafana is not saved in Git: export it as JSON and replace the file.
 
 ## Security
 
-- Keep local service ports bound to `127.0.0.1` unless remote access is explicitly required.
-- Never commit passwords, tokens or other secrets.
-- Restrict access to the Docker socket because it provides significant control over the Docker daemon.
-- Review privileged container settings and mounted host paths.
-- Configure and monitor data retention to prevent unbounded disk usage.
+- cAdvisor and Alloy can see the whole machine through Docker. Use this stack locally,
+  never open it to the Internet.
+- Every address answers only on the machine itself (`127.0.0.1`).
+- Loki and Prometheus have no password.
 
-## Configuration management
+## Troubleshooting
 
-Configuration files are stored in Git so that changes can be reviewed, reproduced and rolled back.
+| Symptom | Likely cause | Solution |
+|---|---|---|
+| `Set GRAFANA_ADMIN_PASSWORD` | `.env` is missing, or the password is empty | Create `.env` and fill it in |
+| `port is already allocated` | Another application uses the port | Change the variable of the port in `.env` |
+| Password refused after changing it in `.env` | It is only read at the first start | Change it in Grafana |
+| No logs in Grafana | Alloy cannot reach Docker or Loki | `docker compose logs alloy loki` |
+| Empty graphs, but the logs work | cAdvisor does not know the names of the containers | `docker compose logs cadvisor` |
 
-After modifying a configuration file, validate the Compose configuration and restart only the affected service when appropriate.
+## Contributing
+
+1. Create a branch from `develop`: `feature/`, `fix/`, `refactor/` or `doc/`.
+2. Bump `VERSION` in `.env.example` in the first commit.
+3. Open a Pull Request to `develop`.
+
+The CI starts the stack and checks that the metrics and the logs reach Grafana
+(`tests/stack.test.sh`).
+
+The complete rules are in the
+[Git conventions](https://github.com/my-personal-technology-stack/new-project-start/blob/main/docs/git-conventions.md).
+
+## Bricks
+
+This repository uses the base of
+[new-project-start](https://github.com/my-personal-technology-stack/new-project-start).
+The `.bricks` file gives its version. To update it, see
+[Starting a project](https://github.com/my-personal-technology-stack/new-project-start/blob/main/docs/starting-a-project.md#update-a-brick).
