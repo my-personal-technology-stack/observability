@@ -4,7 +4,8 @@
     "tags": [
         "docker",
         "cadvisor",
-        "prometheus"
+        "prometheus",
+        "loki"
     ],
     "timezone": "browser",
     "schemaVersion": 41,
@@ -31,7 +32,32 @@
         ]
     },
     "templating": {
-        "list": []
+        "list": [
+            {
+                "name": "container",
+                "label": "Container",
+                "type": "query",
+                "datasource": {
+                    "type": "loki",
+                    "uid": "loki"
+                },
+                "query": {
+                    "label": "container",
+                    "refId": "ContainerNames",
+                    "stream": "{job=\"docker\"}",
+                    "type": 1
+                },
+                "refresh": 2,
+                "sort": 1,
+                "multi": true,
+                "includeAll": true,
+                "allValue": ".+",
+                "current": {
+                    "text": "All",
+                    "value": "$__all"
+                }
+            }
+        ]
     },
     "panels": [
         {
@@ -73,7 +99,7 @@
             },
             "targets": [
                 {
-                    "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name!=\"\"}[5m]))",
+                    "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name=~\"$container\"}[5m]))",
                     "legendFormat": "{{name}}",
                     "refId": "A"
                 }
@@ -118,7 +144,7 @@
             },
             "targets": [
                 {
-                    "expr": "sum by (name) (container_memory_working_set_bytes{name!=\"\"})",
+                    "expr": "sum by (name) (container_memory_working_set_bytes{name=~\"$container\"})",
                     "legendFormat": "{{name}}",
                     "refId": "A"
                 }
@@ -163,7 +189,7 @@
             },
             "targets": [
                 {
-                    "expr": "sum by (name) (rate(container_network_receive_bytes_total{name!=\"\"}[5m]))",
+                    "expr": "sum by (name) (rate(container_network_receive_bytes_total{name=~\"$container\"}[5m]))",
                     "legendFormat": "{{name}}",
                     "refId": "A"
                 }
@@ -208,13 +234,82 @@
             },
             "targets": [
                 {
-                    "expr": "sum by (name) (rate(container_network_transmit_bytes_total{name!=\"\"}[5m]))",
+                    "expr": "sum by (name) (rate(container_network_transmit_bytes_total{name=~\"$container\"}[5m]))",
                     "legendFormat": "{{name}}",
+                    "refId": "A"
+                }
+            ]
+        },
+        {
+            "id": 5,
+            "title": "Recent errors",
+            "description": "Lines that contain error, fatal, panic or exception. Lines marked info or debug are ignored: Loki writes each query it receives in its own logs.",
+            "type": "logs",
+            "datasource": {
+                "type": "loki",
+                "uid": "loki"
+            },
+            "gridPos": {
+                "h": 8,
+                "w": 24,
+                "x": 0,
+                "y": 18
+            },
+            "options": {
+                "showTime": true,
+                "showLabels": false,
+                "showCommonLabels": false,
+                "wrapLogMessage": true,
+                "prettifyLogMessage": false,
+                "enableLogDetails": true,
+                "dedupStrategy": "none",
+                "sortOrder": "Descending"
+            },
+            "targets": [
+                {
+                    "expr": "{job=\"docker\", container=~\"$container\"} |~ `(?i)\\b(error|fatal|panic|exception)\\b` !~ `(?i)level\"?\\s*[=:]\\s*\"?(info|debug)`",
+                    "queryType": "range",
+                    "maxLines": 200,
+                    "refId": "A"
+                }
+            ]
+        },
+        {
+            "id": 6,
+            "title": "Logs",
+            "description": "All the lines of the selected containers.",
+            "type": "logs",
+            "datasource": {
+                "type": "loki",
+                "uid": "loki"
+            },
+            "gridPos": {
+                "h": 12,
+                "w": 24,
+                "x": 0,
+                "y": 26
+            },
+            "options": {
+                "showTime": true,
+                "showLabels": false,
+                "showCommonLabels": false,
+                "wrapLogMessage": true,
+                "prettifyLogMessage": false,
+                "enableLogDetails": true,
+                "dedupStrategy": "none",
+                "sortOrder": "Descending"
+            },
+            "targets": [
+                {
+                    "expr": "{job=\"docker\", container=~\"$container\"}",
+                    "queryType": "range",
+                    "maxLines": 200,
                     "refId": "A"
                 }
             ]
         }
     ],
     "links": [],
-    "liveNow": false
+    "liveNow": false,
+    "description": "Resources and logs of every container of the machine."
 }
